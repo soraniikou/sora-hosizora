@@ -72,12 +72,14 @@
     line-height: 2;
   }
 
-  .word-line2 {
+  .word-line2,
+  .word-line3 {
     display: none;
     margin-top: 0.5rem;
   }
 
-  .word-line2.visible-line { display: block; }
+  .word-line2.visible-line,
+  .word-line3.visible-line { display: block; }
 
   @media (pointer: coarse) {
     #word.word-single-line .word-main {
@@ -335,6 +337,10 @@
     min-height: 2.5em;
   }
 
+  body.finale #word.word-finale-mobile .word-main {
+    min-height: 0;
+  }
+
   body.finale #word.visible {
     transition: opacity 1.5s ease;
   }
@@ -447,6 +453,7 @@
 <div id="word">
   <div class="word-main" id="word-text">just being here is enough</div>
   <div class="word-main word-line2" id="word-text-2"></div>
+  <div class="word-main word-line3" id="word-text-3"></div>
   <button type="button" id="back-btn">back</button>
 </div>
 
@@ -481,6 +488,7 @@ const SHOOTING_STAR_DURATION = 14000;
 const SHOOTING_STAR_PAUSE = 5000;
 const CELESTIAL_APPROACH_DURATION = 60000;
 const FINALE_MESSAGE = 'Sleep well and have sweet dreams';
+const FINALE_MOBILE_LINES = ['sleep well', 'and', 'have sweet dreams'];
 const FINALE_TYPEWRITER_DELAY = 180;
 const AUTO_ADVANCE_MS = 20000;
 const MSG_FADE_OUT = 1000;
@@ -525,6 +533,7 @@ const sky2El = document.getElementById('sky2');
 const wordEl = document.getElementById('word');
 const wordText = document.getElementById('word-text');
 const wordText2 = document.getElementById('word-text-2');
+const wordText3 = document.getElementById('word-text-3');
 const hintEl = document.getElementById('hint');
 const cursorMark = document.getElementById('cursor-mark');
 
@@ -551,6 +560,9 @@ function revealMessage(idx) {
   wordText.textContent = msg;
   wordText2.textContent = '';
   wordText2.classList.remove('visible-line');
+  wordText3.textContent = '';
+  wordText3.classList.remove('visible-line');
+  wordEl.classList.remove('word-finale-mobile');
   wordEl.classList.toggle('word-single-line', msg === 'people change, don\'t they' && isCoarsePointer());
   wordEl.classList.remove('visible', 'word-enter');
   void wordEl.offsetWidth;
@@ -589,26 +601,49 @@ function applyFinaleMoonSky(el) {
   el.className = 'sky sky-finale-moon';
 }
 
-function showFinaleTypewriter() {
-  clearTimeout(typewriterTimer);
-  const chars = [...FINALE_MESSAGE];
-  let i = 0;
-  wordText.textContent = '';
-  wordText2.textContent = '';
-  wordText2.classList.remove('visible-line');
-  wordEl.classList.remove('word-single-line');
+function finishFinaleTypewriter() {
+  backBtn.classList.add('visible');
+  startCelestialApproach();
+}
 
+function typeFinaleLine(el, text, onDone) {
+  const chars = [...text];
+  let i = 0;
   function tick() {
     if (i < chars.length) {
-      wordText.textContent += chars[i];
+      el.textContent += chars[i];
       i++;
       typewriterTimer = setTimeout(tick, FINALE_TYPEWRITER_DELAY);
     } else {
-      backBtn.classList.add('visible');
-      startCelestialApproach();
+      onDone();
     }
   }
   tick();
+}
+
+function showFinaleTypewriter() {
+  clearTimeout(typewriterTimer);
+  wordText.textContent = '';
+  wordText2.textContent = '';
+  wordText2.classList.remove('visible-line');
+  wordText3.textContent = '';
+  wordText3.classList.remove('visible-line');
+  wordEl.classList.remove('word-single-line');
+
+  if (isCoarsePointer()) {
+    wordEl.classList.add('word-finale-mobile');
+    typeFinaleLine(wordText, FINALE_MOBILE_LINES[0], () => {
+      wordText2.classList.add('visible-line');
+      typeFinaleLine(wordText2, FINALE_MOBILE_LINES[1], () => {
+        wordText3.classList.add('visible-line');
+        typeFinaleLine(wordText3, FINALE_MOBILE_LINES[2], finishFinaleTypewriter);
+      });
+    });
+    return;
+  }
+
+  wordEl.classList.remove('word-finale-mobile');
+  typeFinaleLine(wordText, FINALE_MESSAGE, finishFinaleTypewriter);
 }
 
 function showFinaleMoon() {
@@ -788,7 +823,7 @@ function resetToStart() {
 
   hintEl.style.display = '';
   hintEl.style.opacity = '';
-  wordEl.classList.remove('visible');
+  wordEl.classList.remove('visible', 'word-finale-mobile');
 
   showScene(0);
 }
@@ -802,7 +837,9 @@ function showFinale() {
   wordText.textContent = '';
   wordText2.textContent = '';
   wordText2.classList.remove('visible-line');
-  wordEl.classList.remove('word-single-line');
+  wordText3.textContent = '';
+  wordText3.classList.remove('visible-line');
+  wordEl.classList.remove('word-single-line', 'word-finale-mobile');
   finaleMoonEl.classList.remove('visible');
   backBtn.classList.remove('visible');
   document.body.classList.remove('celestial-approach', 'celestial-met');
@@ -850,6 +887,8 @@ function nextScene() {
     wordText.textContent = '';
     wordText2.textContent = '';
     wordText2.classList.remove('visible-line');
+    wordText3.textContent = '';
+    wordText3.classList.remove('visible-line');
 
     const nextIdx = messageIndex + 1;
     if (nextIdx >= messages.length) {
